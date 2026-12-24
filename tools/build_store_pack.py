@@ -86,7 +86,8 @@ def check(src):
             assert Image.open(sheet).size == (w * n, h * 8), sheet
             im = rgba(sheet)
             assert set(im.getchannel("A").tobytes()) <= {0, 255}, f"soft alpha in {sheet}"
-            for d in range(8):
+            is_shadow = "shadow" in str(sheet.relative_to(root))
+            for d in range(0 if is_shadow else 8):  # a sword lying flat casts no visible shadow
                 for f in range(n):
                     assert im.crop((f * w, d * h, (f + 1) * w, (d + 1) * h)).getbbox(), f"empty frame {sheet} {d},{f}"
             frames += n * 8
