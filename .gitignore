@@ -3,3 +3,4 @@ demo/renders/
 .godot/
 __pycache__/
 examples/mir_style/renders/
+dist/

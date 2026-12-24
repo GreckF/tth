@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprite preview</title>
+<style>
+  body { margin: 0; background: #24271f; color: #e9e3d0; font: 16px/1.4 Georgia, serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button { font: inherit; color: inherit; background: #3a3f31; border: 1px solid #5d644e; padding: 8px 14px; cursor: pointer; }
+  button[aria-pressed=true] { background: #a33a24; border-color: #a33a24; }
+  button:focus-visible { outline: 2px solid #f0c860; outline-offset: 2px; }
+</style>
+<main>
+  <canvas id="c" width="360" height="240" aria-label="Animated character"></canvas>
+  <div class="row" id="who"></div>
+  <div class="row" id="act"></div>
+  <div class="row"><button id="left">Turn left</button><button id="right">Turn right</button></div>
+</main>
+<script>
+const SETS = /*DATA*/null;
+const $ = id => document.getElementById(id), ctx = $("c").getContext("2d"), cache = {};
+let who = Object.keys(SETS)[0], act = "walk", dir = 1, start = performance.now();
+const img = src => cache[src] ??= Object.assign(new Image(), { src });
+const ground = img("terrain/grass.png");
+function buttons(box, names, current, pick) {
+  box.replaceChildren(...names.map(n => {
+    const b = document.createElement("button");
+    b.textContent = n; b.setAttribute("aria-pressed", n === current);
+    b.onclick = () => { pick(n); start = performance.now(); ui(); };
+    return b;
+  }));
+}
+function ui() {
+  if (!SETS[who].actions[act]) act = Object.keys(SETS[who].actions)[0];
+  buttons($("who"), Object.keys(SETS), who, n => who = n);
+  buttons($("act"), Object.keys(SETS[who].actions), act, n => act = n);
+}
+$("left").onclick = () => dir = (dir + 7) % 8;
+$("right").onclick = () => dir = (dir + 1) % 8;
+function draw(now) {
+  const s = SETS[who], a = s.actions[act], [w, h] = s.cell;
+  const t = Math.floor((now - start) / 1000 * a.fps);
+  // One-shot actions hold the last frame for a moment, then replay.
+  const f = a.loop ? t % a.frames : Math.min(t % (a.frames + 6), a.frames - 1);
+  const x = Math.round((360 - w) / 2), y = Math.round((240 - h) / 2);
+  ctx.clearRect(0, 0, 360, 240);
+  if (ground.complete) ctx.drawImage(ground, 0, 0);
+  for (const [src, op] of [[s.shadow + act + s.ext, 0.42], [s.path + act + ".png", 1]]) {
+    const i = img(src);
+    ctx.globalAlpha = op;
+    if (i.complete && i.naturalWidth) ctx.drawImage(i, f * w, dir * h, w, h, x, y, w, h);
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(draw);
+}
+ui(); requestAnimationFrame(draw);
+</script>
+</html>

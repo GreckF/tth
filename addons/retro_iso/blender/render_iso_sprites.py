@@ -34,7 +34,7 @@ Config (JSON) - all keys optional except "output" and "layers":
   "actions": [
     {"name": "idle", "action": "Idle", "start": 1, "end": 24, "frames": 4, "fps": 6, "loop": true}
   ],
-  "shadow": true,                      # extra shadow-only pass (layer "_shadow")
+  "shadow": true,                      # extra shadow-only pass (layer "_shadow"); "only" = no other pass
   "ambient": [0.05, 0.045, 0.04],      # world light; brighter = flatter, "MMO" look
   "key_energy": 4.0,
   "transparent_bounces": 8             # more for foliage built from alpha cards
@@ -349,7 +349,7 @@ def render(config, base_dir="."):
                 o.hide_render, o.is_holdout, o.visible_camera = False, False, True
         ground.hide_render = active_layer is not None
 
-    passes = list(layers) + ([None] if cfg["shadow"] else [])
+    passes = ([] if cfg["shadow"] == "only" else list(layers)) + ([None] if cfg["shadow"] else [])
     total = 0
     try:
         for a in cfg["actions"]:

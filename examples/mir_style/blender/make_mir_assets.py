@@ -132,6 +132,24 @@ def render_hero(preview=False):
     ris.render(cfg, OUT)
 
 
+def render_hero_shadows(actions=None, parts=None):
+    """Shadow-only renders per paperdoll part. The hero set has one shadow with
+    everything on it; these tell which of its pixels belong to one look, so a few samples
+    are enough (edges come from the hero set). One thread: run one process per
+    part instead, frames this small do not scale with threads."""
+    reset_scene()
+    build_hero()
+    bpy.context.scene.render.threads_mode = "FIXED"
+    bpy.context.scene.render.threads = 1
+    for name, cols in (("tunic", ["Body", "Tunic", "Hair"]), ("robe", ["Body", "Robe", "Hair"]),
+                       ("armor", ["Body", "Armor", "Hair"]), ("sword", ["Sword"]), ("staff", ["Staff"])):
+        if parts and name not in parts:
+            continue
+        ris.render(dict(CHAR, output=os.path.join(OUT, "hero_shadows", name), frame_size=[240, 288], anchor=[0.5, 0.62],
+                        directions=8, samples=4, armature="HeroRig", shadow="only",
+                        layers=[{"name": name, "collections": cols}], actions=actions_cfg(actions)), OUT)
+
+
 def build_ghoul():
     """Same human kit, different build: gaunt grey-green flesh, rags, bone
     claws, glowing eyes, hunched animation style."""
@@ -342,18 +360,18 @@ def make_seamless(path):
     Procedural noise in Blender does not tile, so neighbouring 8x8 sheets
     would show a seam. Blend weight is 0 in the centre and 1 at the edges;
     at the edges the shifted copy is used, and that copy is continuous across
-    the wrap-around because it comes from the middle of the original.
+    the wrap-around because it comes from the middle of the original. One axis
+    at a time: the shifted copy has its own seam in the centre, which is only
+    hidden if the weight is 0 along that whole line.
     """
     import numpy as np
     img = bpy.data.images.load(path)
     w, h = img.size
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
-    shifted = np.roll(px, (h // 2, w // 2), axis=(0, 1))
-    wx = np.abs(np.linspace(-1.0, 1.0, w))
-    wy = np.abs(np.linspace(-1.0, 1.0, h))
-    t = np.clip(np.maximum(wx[None, :], wy[:, None]) * 1.6 - 0.6, 0.0, 1.0)
-    t = t * t * (3.0 - 2.0 * t)
-    out = px * (1.0 - t[..., None]) + shifted * t[..., None]
+    out = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    for axis, n in ((1, w), (0, h)):
+        t = np.clip(np.abs(np.linspace(-1.0, 1.0, n)) * 1.6 - 0.6, 0.0, 1.0)
+        t = (t * t * (3.0 - 2.0 * t)).reshape((1, n, 1) if axis == 1 else (n, 1, 1))
+        out = out * (1.0 - t) + np.roll(out, n // 2, axis=axis) * t
     out[..., 3] = 1.0
     img.pixels[:] = out.ravel()
     img.save()
@@ -406,6 +424,9 @@ def main():
         render_ghoul()
     if "hero" in only:
         render_hero()
+    if "hero_shadows" in only:  # only needed for tools/export_png_pack.gd
+        parts = argv[argv.index("--parts") + 1].split(",") if "--parts" in argv else None
+        render_hero_shadows(parts=parts)
 
 
 if __name__ == "__main__":
